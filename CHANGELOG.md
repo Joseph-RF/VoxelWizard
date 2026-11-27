@@ -4,11 +4,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Released] - 2026-10-30
+## [Released] - 2026-11-27
 
 In this section, I'll be writing the series of updates and changes of the project made
 starting with 0.1.0. I hope to remember all the changes I make as well as the reasons behind
 them as it'll make for a better change log.
+
+### [0.2.2.1]
+
+Mini Update
+
+Will be changing where I work from for the holidays so I need to push to git.
+
+Update 0.2.3 is on the way and some of the code reflects that. Especially since it doesn't even
+compile at the minute.
+
+Changes to mention in this mini update, is a section added for AI usage in the README.
 
 ### [0.2.2]
 
@@ -23,7 +34,7 @@ how close the camera is to it's new position.
 Moving the mouse simply rotates The Wizard (or the entity with the CONTROLLABLE component)
 instead of rotating the camera.
 
-Use Q and E to turn the camera around the world
+Use Q and E to turn the camera around the world.
 
 ### [0.2.1]
 
@@ -179,17 +190,38 @@ Main changes with regards to the Infinite Voxel Terrain project:
 function call) by simply adding around 10 lines of code.
 - Removed code that won't be needed in this project that comes from Infinite Voxel Terrain
 
-## [Unreleased] - 2026-10-30
+## [Unreleased] - 2026-11-27
 
 Here will write a vague roadmap of the upcoming updates and changes to the project.
 Not supposed to be very rigid and features will move from one planned update to the next.
 Some features will be pushed further down the line, others will arrive earlier than expected.
 I suspect many changes won't be planned for entirely.
 
+### [0.2.3]
+
+Update 0.2.3
+
+Spells and Projectiles
+
+Will render projectiles under the actor render system, should the actor render system be changed to
+something else? Entity render system?
+
+Spells have a transform component, a renderable component, and a projectile component
+
+Projectile management system will clean up projectile depending on whether it is out of bounds,
+existed for too long, or collided with something (collisions to be added in a later update)
+
 ### [Future]
 
 Ensure that resizing the window doesn't affect core gameplay elements such as the player following the
 cursor.
+
+Consider chaning Actions and Events slightly such that there is a separation between observable
+in-game effects such as movement or shooting and the other is the act of clicking the mouse, pressing
+a key etc.
+
+Need to distinguish between physical action of holding key down, action of moving, action of attacking,
+and type of attack used (spell, melee, etc.)
 
 Consider adding a modulus to orbit angle and yaw to prevent them from overflowing.
 

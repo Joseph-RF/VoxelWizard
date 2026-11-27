@@ -61,6 +61,8 @@ bool App::init() {
 
     renderer.init(resource_manager);
 
+    casted_spells = std::make_shared<std::queue<SpellData>>();
+
     initCoordinator();
     initSystems();
     initWorld();
@@ -74,7 +76,10 @@ void App::initCoordinator() {
     // Register the components
     g_coordinator.registerComponent<Transform>();
     g_coordinator.registerComponent<Renderable>();
+    g_coordinator.registerComponent<RigidBody>();
     g_coordinator.registerComponent<Controllable>();
+    g_coordinator.registerComponent<Caster>();
+    g_coordinator.registerComponent<Projectile>();
 }
 
 void App::initSystems() {
@@ -92,11 +97,30 @@ void App::initSystems() {
     {
         Signature signature;
         signature.set(g_coordinator.getComponentType<Transform>());
+        signature.set(g_coordinator.getComponentType<RigidBody>());
         signature.set(g_coordinator.getComponentType<Controllable>());
         g_coordinator.setSystemSignature<ActorControlSystem>(signature);
     }
     actor_control_system->init(camera);
-    // Set the rest of the systems
+    
+    physics_system = g_coordinator.registerSystem<PhysicsSystem>();
+    {
+        Signature signature;
+        signature.set(g_coordinator.getComponentType<Transform>());
+        signature.set(g_coordinator.getComponentType<RigidBody>());
+        signature.set(g_coordinator.getComponentType<Controllable>());
+        g_coordinator.setSystemSignature<PhysicsSystem>(signature);
+    }
+    physics_system->init();
+
+    caster_update_system = g_coordinator.registerSystem<CasterUpdateSystem>();
+    {
+        Signature signature;
+        signature.set(g_coordinator.getComponentType<Transform>());
+        signature.set(g_coordinator.getComponentType<Caster>());
+        g_coordinator.setSystemSignature<CasterUpdateSystem>(signature);
+    }
+    caster_update_system->init(casted_spells);
 }
 
 void App::initResources()
@@ -105,12 +129,14 @@ void App::initResources()
     // ------------------------------------------
     resource_manager->createShader("chunks", SHADERS_PATH "chunk_vshader.glsl", SHADERS_PATH "chunk_fshader.glsl", "");
     resource_manager->createShader("player", SHADERS_PATH "player_vshader.glsl", SHADERS_PATH "player_fshader.glsl", "");
+    resource_manager->createShader("spell", SHADERS_PATH "player_vshader.glsl", SHADERS_PATH "player_fshader.glsl", "");
     resource_manager->createShader("screen", SHADERS_PATH "screen_vshader.glsl",
                       SHADERS_PATH "screen_fshader.glsl", "");
 
     // Meshes
     // ------------------------------------------
     resource_manager->createMeshFromObj("player", MODELS_PATH "wizardplaceholder.obj");
+    resource_manager->createMeshFromObj("ember", MODELS_PATH "ember.obj");
 }
 
 void App::initWorld() {
@@ -137,10 +163,50 @@ void App::initEntities() {
         }
     );
 
-    g_coordinator.addComponent<Controllable>(player, Controllable{250.0f});
+    g_coordinator.addComponent<RigidBody>(player,
+        RigidBody{
+            {0.f},
+            {0.f, 0.f, 0.f},
+            {0.f, 0.f, 0.f},
+            {0.f, 0.f, 0.f}
+        }
+    );
+
+    g_coordinator.addComponent<Controllable>(player, Controllable{250.f});
+
+    g_coordinator.addComponent<Caster>(player,
+        Caster{
+            false,
+            SpellType::EMBER
+        }
+    );
 
     // Set the camera's target
     camera->setTargetEntity(player);
+}
+
+void App::createCastedProjectiles() {
+    while (!casted_spells->empty()) {
+        Entity spell;
+        SpellData& spell_data = casted_spells->front();
+        spell = g_coordinator.createEntity();
+
+        g_coordinator.addComponent<Projectile>(spell,
+            spell_data.projectile
+        );
+        g_coordinator.addComponent<Transform>(spell,
+            spell_data.transform
+        );
+        g_coordinator.addComponent<RigidBody>(spell,
+            spell_data.rigid_body
+        );
+        g_coordinator.addComponent<Renderable>(spell,
+            Renderable{
+                resource_manager->getMeshID("ember"),
+                resource_manager->getShaderID("spell")
+            }
+        );
+    }
 }
 
 void App::update() {
@@ -150,15 +216,17 @@ void App::update() {
 
     processEvents();
 
-    actor_control_system->update(delta_time, current_mouse_pos);
+    actor_control_system->update(current_mouse_pos);
 
-    // Run the physics here
+    physics_system->update(delta_time);
 
     camera->update();
 
     window_manager->update();
 
     event_manager->update();
+
+    createCastedProjectiles();
 }
 
 void App::processEvents() {
@@ -269,6 +337,17 @@ void App::renderImGUI() {
           "%.2f");
         ImGui::InputFloat("z pos", &camera->pos.z, 0.25f, 1.0f,
           "%.2f");
+
+        ImGui::NewLine();
+
+        ImGui::Text("Player position");
+
+        ImGui::InputFloat("x pos", &camera->pos.x, 0.25f, 1.0f,
+            "%.2f");
+        ImGui::InputFloat("y pos", &camera->pos.y, 0.25f, 1.0f,
+            "%.2f");
+        ImGui::InputFloat("z pos", &camera->pos.z, 0.25f, 1.0f,
+            "%.2f");
 
         ImGui::NewLine();
 

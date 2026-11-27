@@ -17,6 +17,8 @@
 #include "game/world/world.hpp"
 
 #include "actor_control_system.hpp"
+#include "physics_system.hpp"
+#include "caster_update_system.hpp"
 
 #include "engine/core/types.hpp"
 
@@ -56,12 +58,17 @@ private:
 
     // Systems held by app
     std::shared_ptr<ActorControlSystem> actor_control_system;
+    std::shared_ptr<PhysicsSystem> physics_system;
+    std::shared_ptr<CasterUpdateSystem> caster_update_system;
 
-    // Game data
+    // World data
     World world;
     glm::vec2 world_centre_pos{ Voxel::WORLD_SIZE * Voxel::CHUNK_SIZE * Voxel::BLOCK_LENGTH / 2.f,
                                 Voxel::WORLD_SIZE * Voxel::CHUNK_SIZE * Voxel::BLOCK_LENGTH / 2.f };
     ColumnPos current_column_pos{ 10, 10 };
+
+    // Other game data
+    std::shared_ptr<std::queue<SpellData>> casted_spells;
 
     // ----- Concurrency -----
 
@@ -76,6 +83,9 @@ private:
     void initResources();
     void initWorld();
     void initEntities();
+
+    // Creating entities
+    void createCastedProjectiles();
 
     // Updating functions
     void update();

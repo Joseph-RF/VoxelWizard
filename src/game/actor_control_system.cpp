@@ -16,11 +16,11 @@ void ActorControlSystem::push_action(Action action) {
 	m_actions.push(action);
 }
 
-void ActorControlSystem::update(float dt, const glm::vec2& mouse_position) {
+void ActorControlSystem::update(const glm::vec2& mouse_position) {
 
 	setTargetOrientation(mouse_position);
 
-	executeActions(dt);
+	executeActions();
 }
 
 void ActorControlSystem::setTargetOrientation(const glm::vec2& mouse_position) {
@@ -51,7 +51,7 @@ void ActorControlSystem::setTargetOrientation(const glm::vec2& mouse_position) {
 	}
 }
 
-void ActorControlSystem::executeActions(float dt) {
+void ActorControlSystem::executeActions() {
 	glm::vec3 camera_view = m_camera->front - m_camera->pos;
 	glm::vec3 camera_up = m_camera->world_space_up;
 
@@ -59,26 +59,44 @@ void ActorControlSystem::executeActions(float dt) {
 	glm::vec3 forward = glm::normalize(glm::vec3(camera_view.x, 0.f, camera_view.z));
 	glm::vec3 right = glm::normalize(glm::cross(forward, camera_up));
 
-	while (!m_actions.empty()) {
-		for (auto const& entity : m_entities) {
-			auto& transform = g_coordinator.getComponent<Transform>(entity);
-			auto& controllable = g_coordinator.getComponent<Controllable>(entity);
+	glm::vec3 net_velocity(0.f, 0.f, 0.f);
 
-			switch (m_actions.front()) {
-			case Action::MOVE_FORWARD:
-				transform.position += forward * controllable.movement_speed * dt;
-				break;
-			case Action::MOVE_BACKWARD:
-				transform.position -= forward * controllable.movement_speed * dt;
-				break;
-			case Action::MOVE_LEFT:
-				transform.position -= right * controllable.movement_speed * dt;
-				break;
-			case Action::MOVE_RIGHT:
-				transform.position += right * controllable.movement_speed * dt;
-				break;
-			}
+	bool firing_spell;
+
+	while (!m_actions.empty()) {
+		switch (m_actions.front()) {
+		case Action::MOVE_FORWARD:
+			net_velocity += forward;
+			break;
+		case Action::MOVE_BACKWARD:
+			net_velocity -= forward;
+			break;
+		case Action::MOVE_LEFT:
+			net_velocity -= right;
+			break;
+		case Action::MOVE_RIGHT:
+			net_velocity += right;
+			break;
+		case Action::L_CLICK:
+			// For now, will assume L_CLICK results in firing a spell
+
+			break;
 		}
 		m_actions.pop();
+	}
+
+	float net_speed = glm::length(net_velocity);
+	if (net_speed > Voxel::SMALL_AMOUNT) {
+		net_velocity = glm::normalize(net_velocity);
+	}
+	else {
+		net_velocity = glm::vec3(0.f, 0.f, 0.f);
+	}
+
+	for (auto const& entity : m_entities) {
+		RigidBody& rigid_body = g_coordinator.getComponent<RigidBody>(entity);
+		Controllable& controllable = g_coordinator.getComponent<Controllable>(entity);
+
+		rigid_body.velocity_from_input = net_velocity * controllable.input_speed;
 	}
 }

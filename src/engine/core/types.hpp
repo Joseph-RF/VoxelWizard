@@ -17,6 +17,9 @@ const ComponentType MAX_COMPONENTS = 32;
 using Signature = std::bitset<MAX_COMPONENTS>;
 
 namespace Voxel {
+static constexpr float SMALL_AMOUNT = 1e-6;
+static constexpr uint8_t MAX_UINT8 = 255;
+
 static constexpr int WORLD_SIZE = 32;
 static constexpr int HALF_WORLD_SIZE = 16;
 static constexpr int WORLD_SIZE_SQ = WORLD_SIZE * WORLD_SIZE;

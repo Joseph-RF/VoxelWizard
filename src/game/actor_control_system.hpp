@@ -15,12 +15,14 @@ public:
 
     void push_action(Action action);
 
-    void update(float dt, const glm::vec2& mouse_position);
+    void update(const glm::vec2& mouse_position);
 
 private:
     void setTargetOrientation(const glm::vec2& mouse_position);
-    void executeActions(float dt);
+    void executeActions();
     
+    void executePrimaryAction();
+
     std::queue<Action> m_actions{};
     std::shared_ptr<Camera> m_camera;
 };

@@ -43,6 +43,17 @@ cmake ..
 cmake --build .
 ```
 
+### AI Usage in This Project:
+
+As per the AI disclaimer found in my [GitHub page](https://joseph-rf.github.io/), I will detail
+the extent to which I have used LLMs in this project.
+
+* Finding sources for topics I was/am uncertain in. This is how I found the Simply ECS mentioned
+below.
+* Explaining concepts I was/am unfamiliar with
+* Information on best practices and naming conventions for certain aspects of the project such
+as function naming or file structure.
+
 ## Sources:
 
 * [Voxel World Optimisations](https://vercidium.com/blog/voxel-world-optimisations/)
