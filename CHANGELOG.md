@@ -4,11 +4,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Released] - 2026-11-27
+## [Released] - 2026-12-20
 
 In this section, I'll be writing the series of updates and changes of the project made
 starting with 0.1.0. I hope to remember all the changes I make as well as the reasons behind
 them as it'll make for a better change log.
+
+### [0.3.0]
+
+Update 0.3.0
+
+Spells and Projectiles
+
+The player has now been formalised as a unique entity that is managed by a specific "system" called
+the PlayerSystem. From here, input actions are handled depending if they're a movement or firing off
+a spell.
+
+Spells that launch projectiles will be added to a casted spells queue shared pointer that is processed
+by the ProjectileSystem and adds them directly to the global coordinator.
+
+Moved global lighting and camera position to a uniform buffer object that is updated once per frame
+since they won't change between entities and their shaders.
+
+Uniform Buffer Objects are now set at entity creation instead of in the renderer.
+
+Tweaked the processScreenResize function to update the camera of the change since it was causing a
+bug with mouse to world coord tranformation.
+
+Some systems are quite empty at the minute. This is in case they are needed since I am still not sure
+if they will be used and to what capacity.
 
 ### [0.2.2.1]
 
@@ -190,28 +214,28 @@ Main changes with regards to the Infinite Voxel Terrain project:
 function call) by simply adding around 10 lines of code.
 - Removed code that won't be needed in this project that comes from Infinite Voxel Terrain
 
-## [Unreleased] - 2026-11-27
+## [Unreleased] - 2026-12-20
 
 Here will write a vague roadmap of the upcoming updates and changes to the project.
 Not supposed to be very rigid and features will move from one planned update to the next.
 Some features will be pushed further down the line, others will arrive earlier than expected.
 I suspect many changes won't be planned for entirely.
 
-### [0.2.3]
+### [0.3.1]
 
-Update 0.2.3
+Add enemy entities for the player to shoot at. Add a collision system to detect hits. Add a way
+to queue additions to the coordinator instead of adding entities in a random system class.
 
-Spells and Projectiles
-
-Will render projectiles under the actor render system, should the actor render system be changed to
-something else? Entity render system?
-
-Spells have a transform component, a renderable component, and a projectile component
-
-Projectile management system will clean up projectile depending on whether it is out of bounds,
-existed for too long, or collided with something (collisions to be added in a later update)
+Projectile and other non-player entity clean up. For example, if they move out of bounds.
 
 ### [Future]
+
+Materials to be added.
+
+Must templated creation queues to the coordinator.
+
+Ensure that player entity cannot be deleted. PlayerSystem is not connected to the coordinator
+so there is a risk
 
 Ensure that resizing the window doesn't affect core gameplay elements such as the player following the
 cursor.

@@ -92,6 +92,11 @@ void Camera::processScroll(double x_offset, double y_offset) {
 	}
 }
 
+void Camera::processWindowResize(int window_width, int window_height) {
+	window_size.x = window_width;
+	window_size.y = window_height;
+}
+
 void Camera::turnLeft() {
 	if (turning_right) { return; }
 	turning_left = true;
@@ -172,7 +177,7 @@ glm::vec2 Camera::worldToWindowCoords(const glm::vec3& world_position) {
 	return glm::vec2(ndc_space.x + 1.f, 1.f - ndc_space.y) * 0.5f * window_size;
 }
 
-glm::vec3 Camera::windowToWorldCoords(const glm::vec2& window_position) {
+glm::vec3 Camera::windowToWorldCoords(const glm::vec2& window_position, const float height_intercept) {
 	// Will take a 2D window_position, and will return a 3D world-position
 	// Achieved by shooting a ray from the very front of the frustum and finding
 	// the y=0 intercept (or wherever the ground is)
@@ -203,7 +208,7 @@ glm::vec3 Camera::windowToWorldCoords(const glm::vec2& window_position) {
 	}
 
 	// Find the intercept with y=0 plane
-	float t = -(ray_near.y) / ray_direction.y;
+	float t = (height_intercept - ray_near.y) / ray_direction.y;
 
 	if (t < 0) {
 		std::cout << "Behind the plane. Again, should not happen due to the inclination of the world with respect to the camera" << std::endl;

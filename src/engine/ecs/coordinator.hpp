@@ -73,8 +73,21 @@ public:
 		m_system_manager->setSignature<T>(signature);
 	}
 
+	void queueDeletion(Entity entity) {
+		m_entity_deletion_queue.push(entity);
+	}
+
+	void deleteEntities() {
+		while (!m_entity_deletion_queue.empty()) {
+			destroyEntity(m_entity_deletion_queue.front());
+			m_entity_deletion_queue.pop();
+		}
+	}
+
 private:
 	std::unique_ptr<EntityManager> m_entity_manager;
 	std::unique_ptr<ComponentManager> m_component_manager;
 	std::unique_ptr<SystemManager> m_system_manager;
+
+	std::queue<Entity> m_entity_deletion_queue{};
 };

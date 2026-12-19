@@ -59,14 +59,14 @@ bool App::init() {
 
     initResources();
 
-    renderer.init(resource_manager);
-
     casted_spells = std::make_shared<std::queue<SpellData>>();
 
     initCoordinator();
     initSystems();
     initWorld();
     initEntities();
+
+    renderer.init(resource_manager);
 
     return true;
 }
@@ -78,7 +78,7 @@ void App::initCoordinator() {
     g_coordinator.registerComponent<Renderable>();
     g_coordinator.registerComponent<RigidBody>();
     g_coordinator.registerComponent<Controllable>();
-    g_coordinator.registerComponent<Caster>();
+    g_coordinator.registerComponent<Commandable>();
     g_coordinator.registerComponent<Projectile>();
 }
 
@@ -93,34 +93,38 @@ void App::initSystems() {
     actor_render_system->init(resource_manager);
     renderer.setSystems(actor_render_system);
 
-    actor_control_system = g_coordinator.registerSystem<ActorControlSystem>();
-    {
-        Signature signature;
-        signature.set(g_coordinator.getComponentType<Transform>());
-        signature.set(g_coordinator.getComponentType<RigidBody>());
-        signature.set(g_coordinator.getComponentType<Controllable>());
-        g_coordinator.setSystemSignature<ActorControlSystem>(signature);
-    }
-    actor_control_system->init(camera);
-    
     physics_system = g_coordinator.registerSystem<PhysicsSystem>();
     {
         Signature signature;
         signature.set(g_coordinator.getComponentType<Transform>());
         signature.set(g_coordinator.getComponentType<RigidBody>());
-        signature.set(g_coordinator.getComponentType<Controllable>());
         g_coordinator.setSystemSignature<PhysicsSystem>(signature);
     }
     physics_system->init();
 
-    caster_update_system = g_coordinator.registerSystem<CasterUpdateSystem>();
+    commandable_system = g_coordinator.registerSystem<CommandableSystem>();
     {
         Signature signature;
         signature.set(g_coordinator.getComponentType<Transform>());
-        signature.set(g_coordinator.getComponentType<Caster>());
-        g_coordinator.setSystemSignature<CasterUpdateSystem>(signature);
+        signature.set(g_coordinator.getComponentType<Commandable>());
+        g_coordinator.setSystemSignature<CommandableSystem>(signature);
     }
-    caster_update_system->init(casted_spells);
+    commandable_system->init(casted_spells);
+
+    projectile_system = g_coordinator.registerSystem<ProjectileSystem>();
+    {
+        Signature signature;
+        signature.set(g_coordinator.getComponentType<Transform>());
+        signature.set(g_coordinator.getComponentType<Renderable>());
+        signature.set(g_coordinator.getComponentType<RigidBody>());
+        signature.set(g_coordinator.getComponentType<Projectile>());
+        g_coordinator.setSystemSignature<ProjectileSystem>(signature);
+    }
+    projectile_system->init(casted_spells, resource_manager);
+
+    // Note: Player system is a pseudo system
+    player_system = std::make_shared<PlayerSystem>();
+    player_system->init(camera, casted_spells, resource_manager);
 }
 
 void App::initResources()
@@ -128,15 +132,11 @@ void App::initResources()
     // Shaders
     // ------------------------------------------
     resource_manager->createShader("chunks", SHADERS_PATH "chunk_vshader.glsl", SHADERS_PATH "chunk_fshader.glsl", "");
-    resource_manager->createShader("player", SHADERS_PATH "player_vshader.glsl", SHADERS_PATH "player_fshader.glsl", "");
-    resource_manager->createShader("spell", SHADERS_PATH "player_vshader.glsl", SHADERS_PATH "player_fshader.glsl", "");
     resource_manager->createShader("screen", SHADERS_PATH "screen_vshader.glsl",
                       SHADERS_PATH "screen_fshader.glsl", "");
 
     // Meshes
     // ------------------------------------------
-    resource_manager->createMeshFromObj("player", MODELS_PATH "wizardplaceholder.obj");
-    resource_manager->createMeshFromObj("ember", MODELS_PATH "ember.obj");
 }
 
 void App::initWorld() {
@@ -144,69 +144,6 @@ void App::initWorld() {
 }
 
 void App::initEntities() {
-
-    Entity player;
-    player = g_coordinator.createEntity();
-
-    g_coordinator.addComponent<Transform>(player, 
-        Transform{
-            {0.0f, 2.f, 0.0f},
-            {0.0f, 0.0f, 0.0f},
-            {1.0f, 1.0f, 1.0f}
-        }
-    );
-
-    g_coordinator.addComponent<Renderable>(player,
-        Renderable{
-            resource_manager->getMeshID("player"),
-            resource_manager->getShaderID("player")
-        }
-    );
-
-    g_coordinator.addComponent<RigidBody>(player,
-        RigidBody{
-            {0.f},
-            {0.f, 0.f, 0.f},
-            {0.f, 0.f, 0.f},
-            {0.f, 0.f, 0.f}
-        }
-    );
-
-    g_coordinator.addComponent<Controllable>(player, Controllable{250.f});
-
-    g_coordinator.addComponent<Caster>(player,
-        Caster{
-            false,
-            SpellType::EMBER
-        }
-    );
-
-    // Set the camera's target
-    camera->setTargetEntity(player);
-}
-
-void App::createCastedProjectiles() {
-    while (!casted_spells->empty()) {
-        Entity spell;
-        SpellData& spell_data = casted_spells->front();
-        spell = g_coordinator.createEntity();
-
-        g_coordinator.addComponent<Projectile>(spell,
-            spell_data.projectile
-        );
-        g_coordinator.addComponent<Transform>(spell,
-            spell_data.transform
-        );
-        g_coordinator.addComponent<RigidBody>(spell,
-            spell_data.rigid_body
-        );
-        g_coordinator.addComponent<Renderable>(spell,
-            Renderable{
-                resource_manager->getMeshID("ember"),
-                resource_manager->getShaderID("spell")
-            }
-        );
-    }
 }
 
 void App::update() {
@@ -216,7 +153,11 @@ void App::update() {
 
     processEvents();
 
-    actor_control_system->update(current_mouse_pos);
+    player_system->update(current_mouse_pos);
+
+    commandable_system->update();
+
+    projectile_system->update();
 
     physics_system->update(delta_time);
 
@@ -226,7 +167,9 @@ void App::update() {
 
     event_manager->update();
 
-    createCastedProjectiles();
+    g_coordinator.deleteEntities();
+
+    projectile_system->createSpellProjectiles();
 }
 
 void App::processEvents() {
@@ -239,19 +182,19 @@ void App::processEvents() {
             break;
         case Action::MOVE_FORWARD:
             //camera.processKeyboard(FORWARD, delta_time);
-            actor_control_system->push_action(Action::MOVE_FORWARD);
+            player_system->push_action(Action::MOVE_FORWARD);
             break;
         case Action::MOVE_LEFT:
             //camera.processKeyboard(LEFT, delta_time);
-            actor_control_system->push_action(Action::MOVE_LEFT);
+            player_system->push_action(Action::MOVE_LEFT);
             break;
         case Action::MOVE_BACKWARD:
             //camera.processKeyboard(BACKWARD, delta_time);
-            actor_control_system->push_action(Action::MOVE_BACKWARD);
+            player_system->push_action(Action::MOVE_BACKWARD);
             break;
         case Action::MOVE_RIGHT:
             //camera.processKeyboard(RIGHT, delta_time);
-            actor_control_system->push_action(Action::MOVE_RIGHT);
+            player_system->push_action(Action::MOVE_RIGHT);
             break;
         case Action::MOVE_UP:
             //camera.processKeyboard(UP, delta_time);
@@ -280,6 +223,7 @@ void App::processEvents() {
             break;
         case Action::L_CLICK:
             // Once a click has been registered, i.e. left mouse button has been released:
+            player_system->push_action(Action::L_CLICK);
             mouse_pressed = false;
             break;
         case Action::L_BUTTON_PRESSED:
@@ -317,6 +261,7 @@ void App::render() {
 }
 
 void App::renderImGUI() {
+
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
     ImGui::SetNextWindowSize(ImVec2(window_width * 0.15f, window_height));
     ImGui::Begin("ImGUI Window", nullptr);
@@ -339,7 +284,7 @@ void App::renderImGUI() {
           "%.2f");
 
         ImGui::NewLine();
-
+        /*
         ImGui::Text("Player position");
 
         ImGui::InputFloat("x pos", &camera->pos.x, 0.25f, 1.0f,
@@ -348,28 +293,29 @@ void App::renderImGUI() {
             "%.2f");
         ImGui::InputFloat("z pos", &camera->pos.z, 0.25f, 1.0f,
             "%.2f");
+            */
 
         ImGui::NewLine();
 
         ImGui::Text("Light direction");
-
+        
         ImGui::SetNextItemWidth(120.f);
-        ImGui::SliderFloat("x component", &renderer.dir_light.direction.x, -1.0f, 1.0f);
+        ImGui::SliderFloat("x component", &renderer.lighting_data.dir_direction.x, -1.0f, 1.0f);
         ImGui::SetNextItemWidth(120.f);
-        ImGui::SliderFloat("y component", &renderer.dir_light.direction.y, -1.0f, 1.0f);
+        ImGui::SliderFloat("y component", &renderer.lighting_data.dir_direction.x, -1.0f, 1.0f);
         ImGui::SetNextItemWidth(120.f);
-        ImGui::SliderFloat("z component", &renderer.dir_light.direction.z, -1.0f, 1.0f);
+        ImGui::SliderFloat("z component", &renderer.lighting_data.dir_direction.x, -1.0f, 1.0f);
 
         ImGui::Separator();
         ImGui::Separator();
 
-        ImGui::ColorEdit3("Light Colour", glm::value_ptr(renderer.dir_light.colour));
+        ImGui::ColorEdit3("Light Colour", glm::value_ptr(renderer.lighting_data.dir_colour));
 
         ImGui::Separator();
         ImGui::Separator();
 
         ImGui::SetNextItemWidth(120.f);
-        ImGui::SliderFloat("Shininess", &renderer.shininess, 0.0f, 200.0f);
+        ImGui::SliderFloat("Shininess", &renderer.lighting_data.shininess, 0.0f, 200.0f);
 
         ImGui::Text("Toggle Normal Visualisation");
         ImGui::Checkbox("Visualise Normals", &renderer.show_normals);
@@ -399,6 +345,7 @@ void App::processScreenResize(float new_window_x, float new_window_y) {
     window_height = static_cast<int>(new_window_y);
 
     renderer.processScreenResize(window_width, window_height);
+    camera->processScreenResize(window_width, window_height);
 }
 
 void App::initSceneTEST() {

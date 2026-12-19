@@ -23,6 +23,8 @@ public:
 
 	void processMouse(double x_offset, double y_offset);
 	void processScroll(double x_offset, double y_offset);
+	void processWindowResize(int window_width, int window_height);
+	
 	void turnLeft();
 	void turnRight();
 	glm::mat4 lookAt();
@@ -35,7 +37,7 @@ public:
 	void processScreenResize(float window_x, float window_y);
 
 	glm::vec2 worldToWindowCoords(const glm::vec3& world_position);
-	glm::vec3 windowToWorldCoords(const glm::vec2& window_position);
+	glm::vec3 windowToWorldCoords(const glm::vec2& window_position, const float intercept_height = 0.f);
 
 	// Camera values
 	bool ortho;

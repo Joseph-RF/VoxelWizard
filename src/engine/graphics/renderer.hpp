@@ -10,14 +10,16 @@
 #include <memory>
 #include <vector>
 
-struct DirLight {
-    glm::vec3 direction;
+struct Lighting {
+    glm::vec4 dir_colour;
+    glm::vec4 dir_direction;
 
-    glm::vec3 colour;
+    float dir_ambient;
+    float dir_diffuse;
+    float dir_specular;
+    float shininess;
 
-    float ambient;
-    float diffuse;
-    float specular;
+    glm::vec4 viewer_pos;
 };
 
 struct RenderContext {
@@ -40,10 +42,9 @@ public:
     void processScreenResize(int new_window_width, int new_window_height);
 
     // Rendering parameters
-    float shininess;
     bool show_normals;
     bool fill_polygons;
-    DirLight dir_light;
+    Lighting lighting_data;
 
 private:
     void initUBOs();
@@ -75,6 +76,7 @@ private:
     unsigned int intermediate_fbo;
     unsigned int matrices_ubo;
     unsigned int block_data_ubo;
+    unsigned int lighting_ubo;
 
     // Screen quad buffers
     unsigned int screen_vbo;

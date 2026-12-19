@@ -35,7 +35,7 @@ struct Controllable {
 
 struct Commandable {
     CommandState state;
-    SpellType spell_type;
+    SpellType active_spell;
 };
 
 struct Projectile {

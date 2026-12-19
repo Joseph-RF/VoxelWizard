@@ -12,6 +12,10 @@ ResourceManager::ResourceManager() {
     for(int i = 0; i < MAX_SHADERS; ++i) {
         available_shader_ids.push(i);
     }
+
+    ubo_bindings["Matrices"] = 0;
+    ubo_bindings["BlockData"] = 1;
+    ubo_bindings["Lighting"] = 2;
 }
 
 void ResourceManager::createMesh(const std::string &name, const std::vector<VertexData> &vertices) {
@@ -221,6 +225,18 @@ Shader &ResourceManager::getShader(uint16_t id) {
     return shaders.at(shader_id_to_name.at(id));
 }
 
+void ResourceManager::bindUBOToShader(const std::string& shader_name, const std::string& ubo_name) {
+    if (!doesShaderExist(shader_name)) {
+        std::cout << "Shader not found (with name)" << std::endl;
+        return;
+    }
+    if (!doesUBOBindingExist(ubo_name)) {
+        std::cout << "UBO not found (with name)" << std::endl;
+        return;
+    }
+    shaders[shader_name].setUniformBlockBinding(ubo_name, ubo_bindings[ubo_name]);
+}
+
 std::string ResourceManager::getMeshName(uint16_t id) {
     if (!doesMeshExist(id)) {
         std::cout << "Mesh not found (with id)" << std::endl;
@@ -267,4 +283,8 @@ bool ResourceManager::doesShaderExist(const std::string &name) const {
 
 bool ResourceManager::doesShaderExist(const uint16_t id) const {
     return shader_id_to_name.find(id) != shader_id_to_name.end();
+}
+
+bool ResourceManager::doesUBOBindingExist(const std::string& name) const {
+    return ubo_bindings.find(name) != ubo_bindings.end();
 }

@@ -34,6 +34,8 @@ public:
     Shader& getShader(const std::string& name);
     Shader& getShader(uint16_t id);
 
+    void bindUBOToShader(const std::string& shader_name, const std::string& ubo_name);
+
     // Utility
     // ------------------------------------------
     std::string getMeshName(uint16_t id);
@@ -67,6 +69,14 @@ private:
 
     bool doesShaderExist(const std::string& name) const;
     bool doesShaderExist(const uint16_t id) const;
+
+    // UBO
+    // ------------------------------------------
+    // UBO Names - Will be how renderer and entity's coordinate to know what
+    // UBO called "x" will bind to
+    std::unordered_map<std::string, unsigned int> ubo_bindings;
+
+    bool doesUBOBindingExist(const std::string& name) const;
 };
 
 struct HashUIntPair {

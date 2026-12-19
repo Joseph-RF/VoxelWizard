@@ -16,9 +16,10 @@
 #include "game/world/world_objects.hpp"
 #include "game/world/world.hpp"
 
-#include "actor_control_system.hpp"
+#include "player_system.hpp"
 #include "physics_system.hpp"
-#include "caster_update_system.hpp"
+#include "commandable_system.hpp"
+#include "projectile_system.hpp"
 
 #include "engine/core/types.hpp"
 
@@ -57,9 +58,11 @@ private:
     std::shared_ptr<ResourceManager> resource_manager;
 
     // Systems held by app
-    std::shared_ptr<ActorControlSystem> actor_control_system;
+    std::shared_ptr<PlayerSystem> player_system;
+
     std::shared_ptr<PhysicsSystem> physics_system;
-    std::shared_ptr<CasterUpdateSystem> caster_update_system;
+    std::shared_ptr<CommandableSystem> commandable_system;
+    std::shared_ptr<ProjectileSystem> projectile_system;
 
     // World data
     World world;
@@ -83,9 +86,6 @@ private:
     void initResources();
     void initWorld();
     void initEntities();
-
-    // Creating entities
-    void createCastedProjectiles();
 
     // Updating functions
     void update();

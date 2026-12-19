@@ -13,6 +13,9 @@ Renderer::Renderer(int window_width, int window_height)
     multisample_fbo  = 0;
     multisample_rbo  = 0;
     intermediate_fbo = 0;
+    matrices_ubo = 0;
+    block_data_ubo = 0;
+    lighting_ubo = 0;
 
     screen_vbo = 0;
     screen_vao = 0;
@@ -21,15 +24,15 @@ Renderer::Renderer(int window_width, int window_height)
     screen_texture      = 0;
 
     // Rendering parameters
-    shininess = 32.0f;
     show_normals = false;
     fill_polygons = true;
 
-    dir_light.direction = glm::vec3(0.0, 1.0, 0.4);
-    dir_light.colour = glm::vec3(1.0, 1.0, 1.0);
-    dir_light.ambient = 0.1f;
-    dir_light.diffuse = 0.8f;
-    dir_light.specular = 1.0f;
+    lighting_data.dir_direction = glm::vec4(0.0, 1.0, 0.4, 1.0);
+    lighting_data.dir_colour = glm::vec4(1.0, 1.0, 1.0, 1.0);
+    lighting_data.dir_ambient = 0.1f;
+    lighting_data.dir_diffuse = 0.8f;
+    lighting_data.dir_specular = 1.0f;
+    lighting_data.shininess = 32.0f;
 }
 
 Renderer::~Renderer() {
@@ -88,31 +91,30 @@ void Renderer::initUBOs() {
          {0.1, 0.1, 0.8, 1.0},
     };
 
-    unsigned int chunks_shader_id = m_resource_manager->getShader("chunks").ID;
-    unsigned int player_shader_id = m_resource_manager->getShader("player").ID;
-
-    unsigned int matrices_index_chunks = glGetUniformBlockIndex(chunks_shader_id, "Matrices");
-    unsigned int block_data_index_chunks = glGetUniformBlockIndex(chunks_shader_id, "BlockData");
-    unsigned int matrices_index_player = glGetUniformBlockIndex(player_shader_id, "Matrices");
-
-    glUniformBlockBinding(chunks_shader_id, matrices_index_chunks, 0); // Will set Matrices binding to 0
-    glUniformBlockBinding(chunks_shader_id, block_data_index_chunks, 1); // Will set BlockData binding to 0
-    glUniformBlockBinding(player_shader_id, matrices_index_player, 0); // Will set Matrices binding to 0
+    m_resource_manager->getShader("chunks").setUniformBlockBinding("Matrices", 0);
+    m_resource_manager->getShader("chunks").setUniformBlockBinding("BlockData", 1);
+    m_resource_manager->getShader("chunks").setUniformBlockBinding("Lighting", 2);
 
     // Create uniform buffer objects
     glGenBuffers(1, &matrices_ubo);
     glGenBuffers(1, &block_data_ubo);
+    glGenBuffers(1, &lighting_ubo);
 
     glBindBuffer(GL_UNIFORM_BUFFER, matrices_ubo);
-    glBufferData(GL_UNIFORM_BUFFER, 2 * sizeof(glm::mat4), NULL, GL_STATIC_DRAW);
+    glBufferData(GL_UNIFORM_BUFFER, 2 * sizeof(glm::mat4), NULL, GL_DYNAMIC_DRAW);
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
     glBindBuffer(GL_UNIFORM_BUFFER, block_data_ubo);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(normals) + sizeof(colours), NULL, GL_STATIC_DRAW);
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
+    glBindBuffer(GL_UNIFORM_BUFFER, lighting_ubo);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(Lighting), NULL, GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, matrices_ubo);
     glBindBufferBase(GL_UNIFORM_BUFFER, 1, block_data_ubo);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 2, lighting_ubo);
 
     glBindBuffer(GL_UNIFORM_BUFFER, block_data_ubo);
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(normals), normals);
@@ -231,15 +233,20 @@ void Renderer::renderPrep(Camera& camera) {
 void Renderer::setUniforms(const RenderContext& render_context) {
     // Set uniforms that are consistent between vertices
     Shader& chunk_shader = m_resource_manager->getShader("chunks");
-    Shader& player_shader = m_resource_manager->getShader("player");
     // View and projection matrices won't change between objects
     Camera& camera = render_context.camera;
     glm::mat4 view = camera.view;
     glm::mat4 projection = camera.projection;
 
+    lighting_data.viewer_pos = glm::vec4(camera.pos, 1.0f);
+
     glBindBuffer(GL_UNIFORM_BUFFER, matrices_ubo);
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glm::mat4), glm::value_ptr(projection));
     glBufferSubData(GL_UNIFORM_BUFFER, sizeof(glm::mat4), sizeof(glm::mat4), glm::value_ptr(view));
+    glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
+    glBindBuffer(GL_UNIFORM_BUFFER, lighting_ubo);
+    glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(Lighting), &lighting_data);
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
     // Vertex shader uniforms
@@ -247,23 +254,7 @@ void Renderer::setUniforms(const RenderContext& render_context) {
     chunk_shader.setFloat("side_length", Voxel::BLOCK_LENGTH);
 
     // Fragment shader uniforms for chunk shader
-    chunk_shader.setVec3("viewer_pos", render_context.camera.pos);
-    chunk_shader.setFloat("shininess", shininess);
     chunk_shader.setBool("show_normals", show_normals);
-    chunk_shader.setVec3("dir_light.direction", dir_light.direction);
-    chunk_shader.setVec3("dir_light.colour", dir_light.colour);
-    chunk_shader.setFloat("dir_light.ambient", dir_light.ambient);
-    chunk_shader.setFloat("dir_light.diffuse", dir_light.diffuse);
-    chunk_shader.setFloat("dir_light.specular", dir_light.specular);
-
-    player_shader.use();
-    player_shader.setVec3("viewer_pos", render_context.camera.pos);
-    player_shader.setFloat("shininess", shininess);
-    player_shader.setVec3("dir_light.direction", dir_light.direction);
-    player_shader.setVec3("dir_light.colour", dir_light.colour);
-    player_shader.setFloat("dir_light.ambient", dir_light.ambient);
-    player_shader.setFloat("dir_light.diffuse", dir_light.diffuse);
-    player_shader.setFloat("dir_light.specular", dir_light.specular);
 }
 
 void Renderer::renderScene(const RenderContext& render_context) {
